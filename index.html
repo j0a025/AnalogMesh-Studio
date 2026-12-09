@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AnalogMesh Studio — Pré-Visualização & Conversão STL</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #121826;
+      --panel-2: #172033;
+      --border: #26324d;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #0284c7;
+      --green: #10b981;
+      --green-dark: #059669;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      background: rgba(18, 24, 38, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      z-index: 25;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0.4px;
+      color: var(--accent);
+    }
+    .pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .top-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    select, input[type="text"], input[type="number"], input[type="password"], textarea.cfg-input {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 13px;
+      outline: none;
+    }
+    select:focus, input:focus, textarea.cfg-input:focus { border-color: var(--accent); }
+    .credit-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .credit-box strong { color: #38bdf8; font-size: 15px; }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 14px 24px 0;
+      border-bottom: 1px solid var(--border);
+      background: #0e131e;
+    }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 10px 16px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 22px 24px 56px;
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .info-banner {
+      background: linear-gradient(90deg, rgba(16,185,129,0.14), rgba(56,189,248,0.12));
+      border: 1px solid rgba(56,189,248,0.35);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 16px;
+      color: var(--text);
+    }
+    .card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .drop-area {
+      border: 2px dashed #3b4b6e;
+      border-radius: 10px;
+      padding: 22px 16px;
+      text-align: center;
+      background: var(--bg);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .drop-area:hover, .drop-area.drag {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.06);
+    }
+    input[type="file"] { display: none; }
+    .preview-stage {
+      background: #070a10;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .preview-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+    #previewCanvas {
+      width: 100%;
+      height: 330px;
+      display: block;
+      cursor: grab;
+      background: radial-gradient(circle at 50% 35%, #162033 0%, #070a10 78%);
+    }
+    #previewCanvas:active { cursor: grabbing; }
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 11px 15px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent-2);
+      transition: 0.15s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-green { background: var(--green-dark); }
+    .btn-amber { background: #d97706; }
+    .btn-red { background: #dc2626; }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .downloads {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .downloads.active { display: flex; }
+    .log-box {
+      background: #080b11;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 13px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      color: #cbd5e1;
+      max-height: 210px;
+      overflow-y: auto;
+      white-space: pre-line;
+      line-height: 1.45;
+    }
+    .pix-box {
+      display: grid;
+      grid-template-columns: 196px 1fr;
+      gap: 16px;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    @media (max-width: 600px) {
+      .pix-box { grid-template-columns: 1fr; justify-items: center; }
+    }
+    .qr-wrap {
+      background: #ffffff;
+      padding: 10px;
+      border-radius: 10px;
+      width: 184px;
+      height: 184px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #cbd5e1;
+    }
+    .brcode-area {
+      width: 100%;
+      min-height: 76px;
+      background: #080b11;
+      color: #93c5fd;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      resize: vertical;
+    }
+    .comprovante-box {
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; }
+    .status-pill {
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .ok { background: rgba(16,185,129,0.15); color: #34d399; }
+    .blocked { background: rgba(239,68,68,0.16); color: #f87171; }
+    .notif-item {
+      background: var(--bg);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      margin-bottom: 8px;
+    }
+    .notif-item.alert { border-left-color: var(--red); background: rgba(239,68,68,0.08); }
+    .notif-item.credit { border-left-color: var(--green); background: rgba(16,185,129,0.08); }
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 640px) {
+      .field-row { grid-template-columns: 1fr; }
+    }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; color: var(--muted); }
+    .mini-input { width: 76px; padding: 5px 7px; font-size: 12px; }
+    .lock-banner {
+      background: rgba(167, 139, 250, 0.1);
+      border: 1px solid rgba(167, 139, 250, 0.35);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1 id="headerBrandTitle">AnalogMesh Studio</h1>
+      <span class="pill" id="headerRatePill">GERAÇÃO: R$ 3,00 | 30 CRÉDITOS: R$ 100 (10 MODELOS)</span>
+    </div>
+    <div class="top-controls">
+      <label style="font-size:12px;color:var(--muted);">Usuário ativo:</label>
+      <select id="userSelect"></select>
+      <div class="credit-box">
+        <span>Créditos:</span>
+        <strong id="creditDisplay">3</strong>
+        <span id="userStateBadge" class="status-pill ok">ATIVO</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="gerador">Pré-Visualização & Gerar STL</button>
+    <button class="tab-btn" data-tab="pix">Comprar 30 Créditos (R$ 100 — Pix)</button>
+    <button class="tab-btn" data-tab="admin">Painel Admin, Usuários & Notificações</button>
+    <button class="tab-btn" data-tab="config">Configuração</button>
+  </div>
+
+  <main>
+    <div class="info-banner">
+      <div>
+        <strong style="color:#34d399;" id="bannerTitle">Tabela de Créditos e Teste Grátis:</strong>
+        <span id="bannerDesc">Cada geração custa <strong>R$ 3,00</strong> (1 crédito). O sistema já abre com <strong>3 créditos de teste</strong>. Pacote de compra: <strong>30 créditos por R$ 100,00</strong> (rende até <strong>10 modelos com análogos</strong>).</span>
+      </div>
+      <div style="font-size:13px;font-weight:700;color:#38bdf8;" id="counterText">Teste inicial: 3 créditos | Pacote: 30 créditos (R$ 100)</div>
+    </div>
+
+    <!-- ABA 1: PRÉ-VISUALIZAÇÃO ANTES DE CONVERTER + GERADOR -->
+    <section class="tab-panel active" id="tab-gerador">
+      <div class="grid-2">
+        <div class="card">
+          <h2>1. Exportar / Enviar HTML e Conferir Malha com Análogo</h2>
+          <p>Envie o HTML exportado. A malha com o análogo acoplado aparece na <strong>pré-visualização 3D interativa antes de converter</strong> para você conferir que o modelo e os análogos estão certos.</p>
+
+          <div class="drop-area" id="dropArea">
+            <strong>Arraste o arquivo HTML aqui</strong>
+            <span>ou clique para selecionar (carrega a prévia antes de consumir crédito)</span>
+            <input type="file" id="fileInput" accept=".html,.htm" />
+          </div>
+
+          <div class="preview-stage">
+            <div class="preview-toolbar">
+              <span id="previewStats">Nenhuma malha carregada ainda. Arraste um HTML para ver o modelo + análogo.</span>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-outline" style="padding:5px 9px;font-size:11.5px;" id="btnResetView">Resetar Ângulo</button>
+                <button class="btn btn-outline" style="padding:5px 9px;font-size:11.5px;" id="btnToggleWire">Malha / Sólido</button>
+              </div>
+            </div>
+            <canvas id="previewCanvas" width="760" height="330"></canvas>
+          </div>
+
+          <button class="btn btn-green" id="btnConverterAgora" disabled>
+            Converter para STL com Análogo Acoplado (Consome 1 Crédito)
+          </button>
+
+          <div class="downloads" id="downloadsBox">
+            <div id="downloadButtons" style="display:flex;flex-direction:column;gap:8px;"></div>
+          </div>
+
+          <div class="log-box" id="genLog">Aguardando arquivo HTML para exibir a malha com análogo...</div>
+        </div>
+
+        <div class="card">
+          <h2>Segurança, Máquina e Integridade</h2>
+          <p>Você já inicia com <strong>3 créditos de teste</strong>. Cada conversão valida o usuário, o status da máquina e a integridade do saldo.</p>
+          <div class="log-box" id="sessionInfoBox">Carregando sessão...</div>
+          <button class="btn btn-outline" id="btnSimularAdulteracao">Testar Alerta de Fraude / Adulteração de Saldo</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: COMPRA PIX + QR CODE -->
+    <section class="tab-panel" id="tab-pix">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Pagamento Pix — Pacote de 30 Créditos (R$ 100,00)</h2>
+          <p id="priceExplanation">Cada geração custa <strong>R$ 3,00</strong> (1 crédito). O pacote de compra é de <strong>30 créditos por R$ 100,00</strong> (rende até <strong>10 modelos com análogos</strong>).</p>
+
+          <div class="pix-box" id="pixResultBox">
+            <div class="qr-wrap" id="qrContainer"></div>
+            <div style="display:flex;flex-direction:column;gap:8px;width:100%;">
+              <div style="font-size:13px;" id="pixSummaryText"></div>
+              <textarea class="brcode-area" id="pixPayloadArea" readonly></textarea>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn btn-outline" id="btnCopiarPix" style="flex:1;">Copiar Pix Copia e Cola</button>
+                <button class="btn btn-green" id="btnConfirmarPagamento" style="flex:1;">Confirmar Pagamento (+30 Créditos)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="comprovante-box">
+            <strong style="color:#34d399;font-size:14px;">Após o pagamento, enviar o comprovante</strong>
+            <p style="color:#e2e8f0;">Assim que fizer o Pix, envie o comprovante pelo WhatsApp para conferência e liberação.</p>
+            <a class="btn btn-green" id="btnWhatsappComprovante" href="https://wa.me/5522997779734" target="_blank" rel="noopener noreferrer">
+              Enviar Comprovante no WhatsApp (22) 99777-9734
+            </a>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Como Funciona a Compra</h2>
+          <p>1. O sistema já abre com <strong>3 créditos</strong> para testar.</p>
+          <p id="ruleGenText">2. Cada geração custa <strong>R$ 3,00</strong> (1 crédito).</p>
+          <p id="rulePackText">3. O pacote de compra é de <strong>30 créditos por R$ 100,00</strong> (rende até <strong>10 modelos com análogos</strong>).</p>
+          <p id="ruleWaText">4. Escaneie o <strong>QR Code</strong> ou use o <strong>Pix Copia e Cola</strong> e, <strong>após o pagamento, envie o comprovante</strong> no WhatsApp <strong>(22) 99777-9734</strong>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: PAINEL ADMIN -->
+    <section class="tab-panel" id="tab-admin">
+      <div class="lock-banner" style="margin-bottom:18px;">
+        <div>
+          <strong style="color:#c4b5fd;">Controle de Acesso do Administrador</strong>
+          <span style="font-size:12.5px;color:var(--muted);display:block;">Proteja ajustes de créditos, bloqueios e configurações com PIN de admin.</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <input type="password" id="adminPinInput" placeholder="PIN Admin (padrão: 1234)" style="width:170px;" />
+          <button class="btn btn-outline" id="btnUnlockAdmin">Desbloquear / Bloquear Admin</button>
+          <span id="adminLockStatus" class="status-pill ok">ADMIN LIBERADO</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2>Controle de Usuários e Máquinas</h2>
+          <p>Acompanhe quem acessou, o ID da máquina, o saldo atual de créditos, ajuste créditos e bloqueie ou libere qualquer usuário/máquina na hora.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="text" id="newUserNameInput" placeholder="Nome do novo cliente / laboratório" style="flex:1;min-width:180px;" />
+            <input type="number" id="newUserCreditsInput" value="3" min="0" style="width:92px;" title="Créditos iniciais" />
+            <button class="btn" id="btnAddUser">Criar Usuário</button>
+          </div>
+          <div style="overflow-x:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Usuário</th>
+                  <th>Máquina</th>
+                  <th>Créditos</th>
+                  <th>Status</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Notificações do Admin (Entradas & Fraudes)</h2>
+          <p>Aviso de todo crédito que entra na conta de cada usuário e alerta imediato caso haja tentativa de adulteração.</p>
+          <div id="notificationsList" style="max-height:360px;overflow-y:auto;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 4: CONFIGURAÇÃO -->
+    <section class="tab-panel" id="tab-config">
+      <div class="grid-2">
+        <div class="card">
+          <h2>Configurações Gerais, Pix e WhatsApp</h2>
+          <p>Edite as informações quando precisar e salve. As alterações atualizam o sistema, o QR Code / Pix Copia e Cola e o link do WhatsApp na hora.</p>
+
+          <div class="field-row">
+            <div class="field">
+              <label>Nome do Sistema / Marca</label>
+              <input type="text" id="cfgBrandName" />
+            </div>
+            <div class="field">
+              <label>WhatsApp (DDD + número, ex: 22997779734)</label>
+              <input type="text" id="cfgWhatsapp" />
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label>Créditos Iniciais de Teste</label>
+              <input type="number" id="cfgInitialCredits" min="0" />
+            </div>
+            <div class="field">
+              <label>Créditos por Pacote de Compra</label>
+              <input type="number" id="cfgPackageCredits" min="1" />
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label>Valor da Geração (R$)</label>
+              <input type="number" id="cfgGenPrice" step="0.01" min="0" />
+            </div>
+            <div class="field">
+              <label>Valor do Pacote de Compra (R$)</label>
+              <input type="number" id="cfgPackagePrice" step="0.01" min="0" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Código Pix (QR Code / Copia e Cola)</label>
+            <textarea class="cfg-input" id="cfgPixCode" rows="3"></textarea>
+          </div>
+
+          <div class="field">
+            <label>Nome / Linha do Recebedor no Resumo Pix</label>
+            <input type="text" id="cfgPixReceiverLine" />
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label>PIN do Administrador</label>
+              <input type="text" id="cfgAdminPin" />
+            </div>
+            <div class="field">
+              <label>Mensagem WhatsApp (use {usuario}, {maquina}, {valor})</label>
+              <input type="text" id="cfgWaTemplate" />
+            </div>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn btn-green" id="btnSaveConfig" style="flex:1;">Salvar Configurações</button>
+            <button class="btn btn-outline" id="btnResetConfig">Restaurar Padrão</button>
+          </div>
+          <div class="log-box" id="cfgLog">Pronto para editar as informações quando precisar.</div>
+        </div>
+
+        <div class="card">
+          <h2>Mensagem do WhatsApp de Comprovante</h2>
+          <p>Personalize o texto que vai preenchido quando o cliente clicar para enviar o comprovante após o pagamento.</p>
+          <div class="log-box" id="waPreviewBox">Prévia da mensagem...</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DEFAULT_PIX_CODE = "00020101021126580014br.gov.bcb.pix013679d05614-826d-4d13-821e-67a937abd0ab5204000053039865802BR5918JOAO A L FRANCISCO6013CAMPOS DOS GO62070503***6304D5B3";
+    const DEFAULT_WHATSAPP = "22997779734";
+
+    function formatBrPhone(digits) {
+      const d = (digits || "").replace(/\D/g, "");
+      const local = d.startsWith("55") && d.length > 11 ? d.slice(2) : d;
+      if (local.length === 11) return `(${local.slice(0,2)}) ${local.slice(2,7)}-${local.slice(7)}`;
+      if (local.length === 10) return `(${local.slice(0,2)}) ${local.slice(2,6)}-${local.slice(6)}`;
+      return digits;
+    }
+
+    function toWaInternationalDigits(phone) {
+      const d = (phone || "").replace(/\D/g, "");
+      if (!d) return "5522997779734";
+      return d.startsWith("55") ? d : "55" + d;
+    }
+
+    function generateQrSvgMatrix(text) {
+      const size = 33;
+      const grid = Array.from({ length: size }, () => Array(size).fill(false));
+      const reserved = Array.from({ length: size }, () => Array(size).fill(false));
+
+      function placeFinder(r0, c0) {
+        for (let r = -1; r <= 7; r++) {
+          for (let c = -1; c <= 7; c++) {
+            const rr = r0 + r, cc = c0 + c;
+            if (rr < 0 || rr >= size || cc < 0 || cc >= size) continue;
+            const inBox = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+            const border = r === 0 || r === 6 || c === 0 || c === 6;
+            const center = r >= 2 && r <= 4 && c >= 2 && c <= 4;
+            grid[rr][cc] = inBox && (border || center);
+            reserved[rr][cc] = true;
+          }
+        }
+      }
+
+      placeFinder(0, 0);
+      placeFinder(0, size - 7);
+      placeFinder(size - 7, 0);
+
+      for (let i = 8; i < size - 8; i++) {
+        grid[6][i] = i % 2 === 0;
+        reserved[6][i] = true;
+        grid[i][6] = i % 2 === 0;
+        reserved[i][6] = true;
+      }
+
+      for (let r = -2; r <= 2; r++) {
+        for (let c = -2; c <= 2; c++) {
+          const rr = 24 + r, cc = 24 + c;
+          grid[rr][cc] = Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0);
+          reserved[rr][cc] = true;
+        }
+      }
+
+      grid[size - 8][8] = true;
+      reserved[size - 8][8] = true;
+
+      const bytes = new TextEncoder().encode(text);
+      const bits = [];
+      for (let b = 0; b < bytes.length; b++) {
+        for (let bit = 7; bit >= 0; bit--) {
+          bits.push(((bytes[b] >> bit) & 1) === 1);
+        }
+      }
+
+      let bitPtr = 0;
+      let dir = -1;
+      for (let col = size - 1; col > 0; col -= 2) {
+        if (col === 6) col--;
+        for (let count = 0; count < size; count++) {
+          const row = dir === -1 ? size - 1 - count : count;
+          for (let offset = 0; offset < 2; offset++) {
+            const c = col - offset;
+            if (!reserved[row][c]) {
+              const dataBit = bits[bitPtr % bits.length];
+              const mask = (row + c) % 2 === 0;
+              grid[row][c] = mask ? !dataBit : dataBit;
+              bitPtr++;
+            }
+          }
+        }
+        dir *= -1;
+      }
+
+      const cell = 5;
+      const totalPx = size * cell;
+      let rects = "";
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          if (grid[r][c]) {
+            rects += `<rect x="${c * cell}" y="${r * cell}" width="${cell}" height="${cell}" fill="#0f172a"/>`;
+          }
+        }
+      }
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalPx} ${totalPx}" width="164" height="164">${rects}</svg>`;
+    }
+
+    const STATE_KEY = "analogmesh_studio_v5";
+    const SECRET_SALT = "AM_STUDIO_V5_SEAL_2026";
+
+    async function computeSeal(user) {
+      const raw = `${SECRET_SALT}|${user.id}|${user.machineId}|${user.credits}|${user.blocked ? 1 : 0}`;
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
+      return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    const defaultState = {
+      adminPin: "1234",
+      adminUnlocked: true,
+      config: {
+        brandName: "AnalogMesh Studio",
+        whatsapp: DEFAULT_WHATSAPP,
+        initialCredits: 3,
+        genPrice: 3.0,
+        packageCredits: 30,
+        packagePrice: 100.0,
+        pixCode: DEFAULT_PIX_CODE,
+        pixReceiverLine: "Recebedor: <strong>JOAO A L FRANCISCO</strong> — Campos dos Goytacazes",
+        waTemplate: "Olá! Acabei de fazer o Pix para o pacote de 30 créditos do AnalogMesh Studio (R$ {valor}) para o usuário {usuario} ({maquina}). Segue o comprovante:"
+      },
+      activeUserId: "u1",
+      users: [
+        { id: "u1", name: "Teste Cliente 01", machineId: "MAC-88A1-01", credits: 3, blocked: false, seal: "" },
+        { id: "u2", name: "Teste Cliente 02", machineId: "MAC-44F9-02", credits: 3, blocked: false, seal: "" }
+      ],
+      notifications: [
+        {
+          type: "credit",
+          text: "[INÍCIO] Sistema aberto com 3 créditos de teste para cada usuário."
+        }
+      ]
+    };
+
+    let state = null;
+
+    async function initState() {
+      const saved = localStorage.getItem(STATE_KEY);
+      if (saved) {
+        try {
+          state = JSON.parse(saved);
+        } catch (_) {
+          state = structuredClone(defaultState);
+        }
+      } else {
+        state = structuredClone(defaultState);
+      }
+      state.config = Object.assign({}, defaultState.config, state.config || {});
+      for (const u of state.users) {
+        if (!u.seal) u.seal = await computeSeal(u);
+      }
+      await saveState();
+      populateConfigInputs();
+      renderAll();
+      drawPreview3D();
+    }
+
+    async function saveState() {
+      localStorage.setItem(STATE_KEY, JSON.stringify(state));
+    }
+
+    function addNotification(type, text) {
+      const stamp = new Date().toLocaleTimeString("pt-BR");
+      state.notifications.unshift({ type, text: `[${stamp}] ${text}` });
+      if (state.notifications.length > 80) state.notifications.pop();
+    }
+
+    function getActiveUser() {
+      return state.users.find((u) => u.id === state.activeUserId) || state.users[0];
+    }
+
+    function requireAdminAccess() {
+      if (state.adminUnlocked) return true;
+      alert("Painel Admin bloqueado. Digite o PIN do administrador e clique em Desbloquear.");
+      return false;
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("tab-" + btn.dataset.tab).classList.add("active");
+        drawPreview3D();
+      });
+    });
+
+    function formatWaMessage(tpl, user) {
+      const val = Number(state.config.packagePrice || 100).toFixed(2);
+      return (tpl || "")
+        .replace(/\{usuario\}/g, user.name)
+        .replace(/\{maquina\}/g, user.machineId)
+        .replace(/\{valor\}/g, val);
+    }
+
+    function updateWhatsappLink() {
+      const user = getActiveUser();
+      const waDigits = toWaInternationalDigits(state.config.whatsapp);
+      const formattedPhone = formatBrPhone(state.config.whatsapp);
+      const msg = formatWaMessage(state.config.waTemplate, user);
+
+      document.getElementById("btnWhatsappComprovante").href =
+        `https://wa.me/${waDigits}?text=${encodeURIComponent(msg)}`;
+      document.getElementById("btnWhatsappComprovante").textContent =
+        `Enviar Comprovante no WhatsApp ${formattedPhone}`;
+      document.getElementById("ruleWaText").innerHTML =
+        `4. Escaneie o <strong>QR Code</strong> ou use o <strong>Pix Copia e Cola</strong> e, <strong>após o pagamento, envie o comprovante</strong> no WhatsApp <strong>${formattedPhone}</strong>.`;
+      document.getElementById("waPreviewBox").textContent = "Prévia da mensagem:
+" + msg;
+    }
+
+    function populateConfigInputs() {
+      const cfg = state.config;
+      document.getElementById("cfgBrandName").value = cfg.brandName;
+      document.getElementById("cfgWhatsapp").value = cfg.whatsapp;
+      document.getElementById("cfgInitialCredits").value = cfg.initialCredits;
+      document.getElementById("cfgPackageCredits").value = cfg.packageCredits;
+      document.getElementById("cfgGenPrice").value = cfg.genPrice;
+      document.getElementById("cfgPackagePrice").value = cfg.packagePrice;
+      document.getElementById("cfgPixCode").value = cfg.pixCode;
+      document.getElementById("cfgPixReceiverLine").value = cfg.pixReceiverLine;
+      document.getElementById("cfgAdminPin").value = state.adminPin;
+      document.getElementById("cfgWaTemplate").value = cfg.waTemplate;
+      document.getElementById("newUserCreditsInput").value = cfg.initialCredits;
+    }
+
+    async function renderAll() {
+      const cfg = state.config;
+      const genVal = Number(cfg.genPrice || 3).toFixed(2);
+      const packCredits = Number(cfg.packageCredits || 30);
+      const packPrice = Number(cfg.packagePrice || 100).toFixed(2);
+      const modelsEst = Math.floor(packCredits / 3);
+
+      document.title = `${cfg.brandName} — Pré-Visualização & Conversão STL`;
+      document.getElementById("headerBrandTitle").textContent = cfg.brandName;
+      document.getElementById("headerRatePill").textContent =
+        `GERAÇÃO: R$ ${genVal} | ${packCredits} CRÉDITOS: R$ ${packPrice}`;
+
+      const lockBadge = document.getElementById("adminLockStatus");
+      lockBadge.textContent = state.adminUnlocked ? "ADMIN LIBERADO" : "ADMIN BLOQUEADO";
+      lockBadge.className = `status-pill ${state.adminUnlocked ? "ok" : "blocked"}`;
+
+      document.getElementById("bannerTitle").textContent = "Regras de Créditos e Teste:";
+      document.getElementById("bannerDesc").innerHTML =
+        `Cada geração custa <strong>R$ ${genVal}</strong> (1 crédito). Você já começa com <strong>${cfg.initialCredits} créditos de teste</strong>. Pacote: <strong>${packCredits} créditos por R$ ${packPrice}</strong> (rende até <strong>${modelsEst} modelos com análogos</strong>).`;
+
+      document.getElementById("counterText").textContent =
+        `Teste inicial: ${cfg.initialCredits} créditos | Pacote: ${packCredits} créditos (R$ ${packPrice})`;
+
+      document.getElementById("priceExplanation").innerHTML =
+        `Cada geração custa <strong>R$ ${genVal}</strong> (1 crédito). O pacote de compra é de <strong>${packCredits} créditos por R$ ${packPrice}</strong> (rende até <strong>${modelsEst} modelos com análogos</strong>). Após o pagamento, enviar o comprovante.`;
+
+      document.getElementById("ruleGenText").innerHTML =
+        `2. Cada geração custa <strong>R$ ${genVal}</strong> (1 crédito).`;
+      document.getElementById("rulePackText").innerHTML =
+        `3. O pacote de compra é de <strong>${packCredits} créditos por R$ ${packPrice}</strong> (rende até <strong>${modelsEst} modelos com análogos</strong>).`;
+
+      const select = document.getElementById("userSelect");
+      select.innerHTML = "";
+      for (const u of state.users) {
+        const opt = document.createElement("option");
+        opt.value = u.id;
+        opt.textContent = `${u.name} (${u.machineId})`;
+        if (u.id === state.activeUserId) opt.selected = true;
+        select.appendChild(opt);
+      }
+
+      const activeUser = getActiveUser();
+      const expectedSeal = await computeSeal(activeUser);
+      const tampered = activeUser.seal !== expectedSeal;
+
+      document.getElementById("creditDisplay").textContent = activeUser.credits;
+      const badge = document.getElementById("userStateBadge");
+      if (tampered) {
+        badge.textContent = "FRAUDE DETECTADA";
+        badge.className = "status-pill blocked";
+      } else if (activeUser.blocked) {
+        badge.textContent = "BLOQUEADO";
+        badge.className = "status-pill blocked";
+      } else {
+        badge.textContent = "ATIVO";
+        badge.className = "status-pill ok";
+      }
+
+      document.getElementById("sessionInfoBox").textContent =
+        `Usuário: ${activeUser.name}
+ID Máquina: ${activeUser.machineId}
+Saldo: ${activeUser.credits} créditos
+Integridade SHA-256: ${tampered ? "COMPROMETIDA (ALERTA)" : "ÍNTEGRA"}`;
+
+      document.getElementById("pixPayloadArea").value = cfg.pixCode;
+      document.getElementById("qrContainer").innerHTML = generateQrSvgMatrix(cfg.pixCode);
+      document.getElementById("pixSummaryText").innerHTML =
+        `Pacote de <strong>${packCredits} créditos</strong> — <strong>R$ ${packPrice}</strong> (até <strong>${modelsEst} modelos com análogos</strong>)<br>${cfg.pixReceiverLine}`;
+
+      updateWhatsappLink();
+
+      const tbody = document.getElementById("usersTableBody");
+      tbody.innerHTML = "";
+      for (const u of state.users) {
+        const uSeal = await computeSeal(u);
+        const isTampered = u.seal !== uSeal;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${u.name}</strong></td>
+          <td><code>${u.machineId}</code></td>
+          <td>
+            <div style="display:flex;align-items:center;gap:4px;">
+              <input type="number" class="mini-input" data-credits-input="${u.id}" value="${u.credits}" min="0" />
+              <button class="btn btn-outline" style="padding:5px 8px;font-size:11px;" data-save-credits="${u.id}">OK</button>
+            </div>
+          </td>
+          <td><span class="status-pill ${u.blocked || isTampered ? "blocked" : "ok"}">${isTampered ? "FRAUDE" : (u.blocked ? "BLOQUEADO" : "ATIVO")}</span></td>
+          <td><button class="btn ${u.blocked ? "btn-green" : "btn-red"}" style="padding:6px 10px;font-size:12px;" data-toggle-id="${u.id}">${u.blocked ? "Desbloquear" : "Bloquear"}</button></td>
+        `;
+        tbody.appendChild(tr);
+      }
+
+      tbody.querySelectorAll("button[data-save-credits]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!requireAdminAccess()) return;
+          const uid = btn.dataset.saveCredits;
+          const target = state.users.find((x) => x.id === uid);
+          const inp = tbody.querySelector(`input[data-credits-input="${uid}"]`);
+          if (!target || !inp) return;
+          const nextCredits = Math.max(0, parseInt(inp.value || "0", 10));
+          target.credits = nextCredits;
+          target.seal = await computeSeal(target);
+          addNotification("credit", `AJUSTE ADMIN: Saldo de ${target.name} (${target.machineId}) definido para ${nextCredits} créditos.`);
+          await saveState();
+          renderAll();
+        });
+      });
+
+      tbody.querySelectorAll("button[data-toggle-id]").forEach((b) => {
+        b.addEventListener("click", async () => {
+          if (!requireAdminAccess()) return;
+          const target = state.users.find((x) => x.id === b.dataset.toggleId);
+          if (!target) return;
+          target.blocked = !target.blocked;
+          target.seal = await computeSeal(target);
+          addNotification("info", `Admin ${target.blocked ? "BLOQUEOU" : "DESBLOQUEOU"} ${target.name} (${target.machineId}).`);
+          await saveState();
+          renderAll();
+        });
+      });
+
+      const notifList = document.getElementById("notificationsList");
+      notifList.innerHTML = "";
+      for (const n of state.notifications) {
+        const div = document.createElement("div");
+        div.className = `notif-item ${n.type === "alert" ? "alert" : (n.type === "credit" ? "credit" : "")}`;
+        div.textContent = n.text;
+        notifList.appendChild(div);
+      }
+    }
+
+    document.getElementById("btnUnlockAdmin").addEventListener("click", async () => {
+      const typed = document.getElementById("adminPinInput").value.trim();
+      if (state.adminUnlocked && !typed) {
+        state.adminUnlocked = false;
+        await saveState();
+        renderAll();
+        return;
+      }
+      if (typed === String(state.adminPin)) {
+        state.adminUnlocked = true;
+        document.getElementById("adminPinInput").value = "";
+        await saveState();
+        renderAll();
+      } else {
+        alert("PIN incorreto.");
+      }
+    });
+
+    document.getElementById("btnSaveConfig").addEventListener("click", async () => {
+      if (!requireAdminAccess()) return;
+      state.config.brandName = document.getElementById("cfgBrandName").value.trim() || "AnalogMesh Studio";
+      state.config.whatsapp = document.getElementById("cfgWhatsapp").value.trim() || DEFAULT_WHATSAPP;
+      state.config.initialCredits = Math.max(0, parseInt(document.getElementById("cfgInitialCredits").value || "3", 10));
+      state.config.packageCredits = Math.max(1, parseInt(document.getElementById("cfgPackageCredits").value || "30", 10));
+      state.config.genPrice = Math.max(0, parseFloat(document.getElementById("cfgGenPrice").value || "3"));
+      state.config.packagePrice = Math.max(0, parseFloat(document.getElementById("cfgPackagePrice").value || "100"));
+      state.config.pixCode = document.getElementById("cfgPixCode").value.trim() || DEFAULT_PIX_CODE;
+      state.config.pixReceiverLine = document.getElementById("cfgPixReceiverLine").value.trim();
+      const nextPin = document.getElementById("cfgAdminPin").value.trim();
+      if (nextPin) state.adminPin = nextPin;
+      state.config.waTemplate = document.getElementById("cfgWaTemplate").value.trim() || defaultState.config.waTemplate;
+
+      addNotification("info", "CONFIGURAÇÃO ATUALIZADA.");
+      await saveState();
+      populateConfigInputs();
+      renderAll();
+      document.getElementById("cfgLog").textContent = "Configurações salvas com sucesso!";
+    });
+
+    document.getElementById("btnResetConfig").addEventListener("click", async () => {
+      if (!requireAdminAccess()) return;
+      state.config = structuredClone(defaultState.config);
+      await saveState();
+      populateConfigInputs();
+      renderAll();
+      document.getElementById("cfgLog").textContent = "Configurações restauradas para o padrão.";
+    });
+
+    document.getElementById("userSelect").addEventListener("change", async (e) => {
+      state.activeUserId = e.target.value;
+      await saveState();
+      renderAll();
+    });
+
+    document.getElementById("btnCopiarPix").addEventListener("click", async () => {
+      const area = document.getElementById("pixPayloadArea");
+      area.select();
+      try {
+        await navigator.clipboard.writeText(area.value);
+        alert("Código Pix Copia e Cola copiado!");
+      } catch (_) {
+        document.execCommand("copy");
+        alert("Código Pix Copia e Cola copiado!");
+      }
+    });
+
+    document.getElementById("btnConfirmarPagamento").addEventListener("click", async () => {
+      const user = getActiveUser();
+      const addCred = Number(state.config.packageCredits || 30);
+      const val = Number(state.config.packagePrice || 100).toFixed(2);
+      user.credits += addCred;
+      user.seal = await computeSeal(user);
+
+      addNotification(
+        "credit",
+        `CRÉDITO INSERIDO: +${addCred} créditos para ${user.name} (${user.machineId}) | Valor: R$ ${val} | Novo saldo: ${user.credits}.`
+      );
+      await saveState();
+      renderAll();
+      alert(`+${addCred} créditos adicionados para ${user.name}. Após o pagamento, enviar o comprovante no WhatsApp.`);
+    });
+
+    document.getElementById("btnAddUser").addEventListener("click", async () => {
+      if (!requireAdminAccess()) return;
+      const inp = document.getElementById("newUserNameInput");
+      const credInp = document.getElementById("newUserCreditsInput");
+      const name = inp.value.trim();
+      if (!name) return;
+      const startCredits = Math.max(0, parseInt(credInp.value || state.config.initialCredits || "3", 10));
+      const idx = state.users.length + 1;
+      const newUser = {
+        id: "u" + Date.now(),
+        name,
+        machineId: `MAC-77D${idx}-${String(idx).padStart(2, "0")}`,
+        credits: startCredits,
+        blocked: false,
+        seal: ""
+      };
+      newUser.seal = await computeSeal(newUser);
+      state.users.push(newUser);
+      state.activeUserId = newUser.id;
+      inp.value = "";
+      addNotification("info", `Novo usuário cadastrado: ${newUser.name} (${newUser.machineId}) com ${startCredits} créditos iniciais.`);
+      await saveState();
+      renderAll();
+    });
+
+    document.getElementById("btnSimularAdulteracao").addEventListener("click", async () => {
+      const user = getActiveUser();
+      user.credits += 999;
+      addNotification(
+        "alert",
+        `ALERTA DE ADULTERAÇÃO: Tentativa de alterar créditos de ${user.name} (${user.machineId}) detectada! Geração bloqueada.`
+      );
+      await saveState();
+      renderAll();
+    });
+
+    // --- Pré-visualização 3D da Malha com Análogo ANTES de Converter ---
+    const canvas = document.getElementById("previewCanvas");
+    const ctx = canvas.getContext("2d");
+    const previewStats = document.getElementById("previewStats");
+    const btnConverterAgora = document.getElementById("btnConverterAgora");
+    const btnResetView = document.getElementById("btnResetView");
+    const btnToggleWire = document.getElementById("btnToggleWire");
+
+    let loadedPreview = null; // { baseName, items, coupled }
+    let rotX = 0.45, rotY = -0.55, zoom = 1.0, wireframeMode = false;
+    let dragging = false, lastX = 0, lastY = 0;
+
+    canvas.addEventListener("mousedown", (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+    window.addEventListener("mouseup", () => { dragging = false; });
+    window.addEventListener("mousemove", (e) => {
+      if (!dragging) return;
+      rotY += (e.clientX - lastX) * 0.01;
+      rotX += (e.clientY - lastY) * 0.01;
+      lastX = e.clientX; lastY = e.clientY;
+      drawPreview3D();
+    });
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      zoom = Math.max(0.35, Math.min(3.5, zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+      drawPreview3D();
+    }, { passive: false });
+
+    btnResetView.addEventListener("click", () => {
+      rotX = 0.45; rotY = -0.55; zoom = 1.0;
+      drawPreview3D();
+    });
+    btnToggleWire.addEventListener("click", () => {
+      wireframeMode = !wireframeMode;
+      drawPreview3D();
+    });
+
+    function drawPreview3D() {
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      if (!loadedPreview || !loadedPreview.items.length) {
+        ctx.fillStyle = "#64748b";
+        ctx.font = "13px 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Envie um arquivo HTML para pré-visualizar o modelo + análogo antes da conversão.", w / 2, h / 2);
+        return;
+      }
+
+      const { items, coupled } = loadedPreview;
+      let gMinX = 1e9, gMaxX = -1e9, gMinY = 1e9, gMaxY = -1e9, gMinZ = 1e9, gMaxZ = -1e9;
+      for (const it of items) {
+        if (it.minX < gMinX) gMinX = it.minX; if (it.maxX > gMaxX) gMaxX = it.maxX;
+        if (it.minY < gMinY) gMinY = it.minY; if (it.maxY > gMaxY) gMaxY = it.maxY;
+        if (it.minZ < gMinZ) gMinZ = it.minZ; if (it.maxZ > gMaxZ) gMaxZ = it.maxZ;
+      }
+      const cx = (gMinX + gMaxX) * 0.5;
+      const cy = (gMinY + gMaxY) * 0.5;
+      const cz = (gMinZ + gMaxZ) * 0.5;
+      const span = Math.max(gMaxX - gMinX, gMaxY - gMinY, gMaxZ - gMinZ, 1);
+      const scale = (Math.min(w, h) * 0.56 * zoom) / span;
+
+      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+
+      function project(x, y, z) {
+        let dx = x - cx, dy = y - cy, dz = z - cz;
+        let x1 = dx * cosY - dz * sinY;
+        let z1 = dx * sinY + dz * cosY;
+        let y2 = dy * cosX - z1 * sinX;
+        let z2 = dy * sinX + z1 * cosX;
+        return { sx: w * 0.5 + x1 * scale, sy: h * 0.5 - y2 * scale, depth: z2 };
+      }
+
+      // Monta lista de triângulos com cor distinta para modelo (marfim/azul) e análogo (âmbar/verde)
+      const analogSet = new Set(coupled.analogItems);
+      const faces = [];
+
+      for (const it of items) {
+        const isAnalog = analogSet.has(it);
+        const { pos, ind } = it;
+        const step = Math.max(1, Math.floor((ind.length / 3) / 1400));
+        for (let t = 0; t < ind.length; t += 3 * step) {
+          const i0 = ind[t] * 3, i1 = ind[t + 1] * 3, i2 = ind[t + 2] * 3;
+          const p0 = project(pos[i0], pos[i0 + 1], pos[i0 + 2]);
+          const p1 = project(pos[i1], pos[i1 + 1], pos[i1 + 2]);
+          const p2 = project(pos[i2], pos[i2 + 1], pos[i2 + 2]);
+          const avgZ = (p0.depth + p1.depth + p2.depth) / 3;
+          faces.push({ p0, p1, p2, avgZ, isAnalog });
+        }
+      }
+
+      faces.sort((a, b) => a.avgZ - b.avgZ);
+
+      for (const f of faces) {
+        ctx.beginPath();
+        ctx.moveTo(f.p0.sx, f.p0.sy);
+        ctx.lineTo(f.p1.sx, f.p1.sy);
+        ctx.lineTo(f.p2.sx, f.p2.sy);
+        ctx.closePath();
+
+        if (!wireframeMode) {
+          ctx.fillStyle = f.isAnalog
+            ? "rgba(245, 158, 11, 0.85)"
+            : "rgba(226, 232, 240, 0.72)";
+          ctx.fill();
+        }
+        ctx.strokeStyle = f.isAnalog
+          ? "rgba(251, 191, 36, 0.65)"
+          : "rgba(56, 189, 248, 0.28)";
+        ctx.lineWidth = wireframeMode ? 0.8 : 0.45;
+        ctx.stroke();
+      }
+    }
+
+    const dropArea = document.getElementById("dropArea");
+    const fileInput = document.getElementById("fileInput");
+    const downloadsBox = document.getElementById("downloadsBox");
+    const downloadButtons = document.getElementById("downloadButtons");
+    const genLog = document.getElementById("genLog");
+
+    dropArea.addEventListener("click", () => fileInput.click());
+    dropArea.addEventListener("dragover", (e) => { e.preventDefault(); dropArea.classList.add("drag"); });
+    dropArea.addEventListener("dragleave", () => dropArea.classList.remove("drag"));
+    dropArea.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropArea.classList.remove("drag");
+      if (e.dataTransfer.files?.[0]) loadMeshForPreview(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files?.[0]) loadMeshForPreview(fileInput.files[0]);
+    });
+
+    function decodeB64Bytes(b64) {
+      const raw = atob(b64.replace(/-/g, "+").replace(/_/g, "/"));
+      const b = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) b[i] = raw.charCodeAt(i);
+      return b;
+    }
+
+    function findCTM(scripts, fallbackScript) {
+      if (window.CTM && window.CTM.File && window.CTM.Stream) return window.CTM;
+      for (const sc of scripts) {
+        const txt = sc.textContent || "";
+        if (!txt.includes("CTM") && !txt.includes("OCTM")) continue;
+        const ctmStart = txt.search(/(?:var|const|let)\s+CTM|CTM\s*=\s*CTM\s*\|\|\s*\{\s*\}/);
+        const cut = txt.search(/["'`]([A-Za-z0-9+/=_\-]{5000,})["'`]/);
+        const sliceEnd = cut > 0 ? cut : Math.min(txt.length, 140000);
+        const code = txt.slice(ctmStart >= 0 ? ctmStart : 0, sliceEnd);
+        try {
+          const obj = new Function(code + "
+;return typeof CTM !== 'undefined' ? CTM : (window.CTM || null);")();
+          if (obj && obj.File && obj.Stream) {
+            window.CTM = obj;
+            return obj;
+          }
+        } catch (_) {}
+      }
+      if (fallbackScript) {
+        try {
+          const cut2 = fallbackScript.search(/["'`]([A-Za-z0-9+/=_\-]{5000,})["'`]/);
+          const code2 = fallbackScript.slice(0, cut2 > 0 ? cut2 : Math.min(fallbackScript.length, 140000));
+          const obj2 = new Function(code2 + "
+;return typeof CTM !== 'undefined' ? CTM : (window.CTM || null);")();
+          if (obj2 && obj2.File && obj2.Stream) {
+            window.CTM = obj2;
+            return obj2;
+          }
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    function coupleAnalogsToModels(items) {
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        it.diag = Math.hypot(it.maxX - it.minX, it.maxY - it.minY, it.maxZ - it.minZ);
+      }
+      const maxDiag = Math.max(...items.map((x) => x.diag));
+      const modelThreshold = Math.max(24, maxDiag * 0.55);
+      const models = items.filter((x) => x.diag >= modelThreshold);
+      const analogs = items.filter((x) => x.diag < modelThreshold);
+
+      if (models.length === 2) {
+        const spanY = Math.abs(models[0].cy - models[1].cy);
+        const spanZ = Math.abs(models[0].cz - models[1].cz);
+        const key = spanY >= spanZ ? "cy" : "cz";
+
+        const sortedModels = [...models].sort((a, b) => b[key] - a[key]);
+        const superior = [sortedModels[0]];
+        const inferior = [sortedModels[1]];
+
+        for (let i = 0; i < analogs.length; i++) {
+          const an = analogs[i];
+          const dSup = Math.hypot(an.cx - sortedModels[0].cx, an.cy - sortedModels[0].cy, an.cz - sortedModels[0].cz);
+          const dInf = Math.hypot(an.cx - sortedModels[1].cx, an.cy - sortedModels[1].cy, an.cz - sortedModels[1].cz);
+          if (dSup <= dInf) superior.push(an);
+          else inferior.push(an);
+        }
+
+        return {
+          dual: true,
+          analogItems: analogs,
+          groups: [
+            { label: "Superior + Análogo", slug: "superior_com_analogo", parts: superior },
+            { label: "Inferior + Análogo", slug: "inferior_com_analogo", parts: inferior }
+          ]
+        };
+      }
+
+      return {
+        dual: false,
+        analogItems: analogs,
+        groups: [
+          { label: "Modelo + Análogo", slug: "modelo_com_analogo", parts: items }
+        ]
+      };
+    }
+
+    async function loadMeshForPreview(file) {
+      btnConverterAgora.disabled = true;
+      downloadsBox.classList.remove("active");
+      downloadButtons.innerHTML = "";
+      genLog.textContent = "Carregando prévia da malha com análogo de " + file.name + "...";
+
+      const baseName = file.name.replace(/\.html?$/i, "").replace(/[^a-zA-Z0-9_-]/g, "_") || "modelo";
+      const htmlText = await file.text();
+      const doc = new DOMParser().parseFromString(htmlText, "text/html");
+      const scripts = [...doc.querySelectorAll("script")];
+
+      const s = scripts.find((e) => (e.textContent || "").includes("OCTM") || (e.textContent || "").includes("MG2"));
+      const c = s?.textContent || scripts[1]?.textContent || "";
+
+      const m = [...c.matchAll(/["'`]([A-Za-z0-9+/=_\-]{500,})["'`]/g)];
+      const t =
+        m.find((x) => {
+          try {
+            return atob(x[1].replace(/-/g, "+").replace(/_/g, "/")).includes("OCTM");
+          } catch {
+            return false;
+          }
+        }) || m[1] || m[0];
+
+      if (!t) {
+        genLog.textContent = "Bloco de malha não encontrado no arquivo HTML.";
+        return;
+      }
+
+      const b = decodeB64Bytes(t[1]);
+      const offs = [];
+      for (let i = 0; i < b.length - 4; i++) {
+        if (b[i] === 79 && b[i + 1] === 67 && b[i + 2] === 84 && b[i + 3] === 77) offs.push(i);
+      }
+
+      const CTMObj = findCTM(scripts, c);
+      if (!CTMObj?.File || !CTMObj?.Stream || !offs.length) {
+        genLog.textContent = "Não foi possível decodificar a geometria para pré-visualização.";
+        return;
+      }
+
+      const items = [];
+      for (let idx = 0; idx < offs.length; idx++) {
+        const st = offs[idx];
+        const en = offs[idx + 1] ?? b.length;
+        try {
+          const f = new CTMObj.File(new CTMObj.Stream(b.subarray(st, en)));
+          const pos = f.body?.vertices, ind = f.body?.indices;
+          if (pos && ind && ind.length >= 3) {
+            let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, minZ = 1e9, maxZ = -1e9;
+            for (let i = 0; i < pos.length; i += 3) {
+              const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+              if (x < minX) minX = x; if (x > maxX) maxX = x;
+              if (y < minY) minY = y; if (y > maxY) maxY = y;
+              if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+            }
+            items.push({
+              pos, ind,
+              minX, maxX, minY, maxY, minZ, maxZ,
+              cx: (minX + maxX) * 0.5,
+              cy: (minY + maxY) * 0.5,
+              cz: (minZ + maxZ) * 0.5
+            });
+          }
+        } catch (_) {}
+      }
+
+      if (!items.length) {
+        genLog.textContent = "Nenhuma malha válida encontrada para pré-visualização.";
+        return;
+      }
+
+      const coupled = coupleAnalogsToModels(items);
+      loadedPreview = { baseName, items, coupled };
+      previewStats.textContent = `Peças: ${items.length} | Análogos detectados (âmbar): ${coupled.analogItems.length} | Arraste para girar`;
+      drawPreview3D();
+      btnConverterAgora.disabled = false;
+      genLog.textContent = `Prévia carregada (${items.length} peças, ${coupled.analogItems.length} análogo(s) em destaque âmbar). Confira na tela e clique em Converter para STL.`;
+    }
+
+    function makeSTL(parts, name) {
+      let total = 0;
+      for (let i = 0; i < parts.length; i++) total += (parts[i].ind.length / 3) | 0;
+      const buf = new ArrayBuffer(84 + total * 50);
+      const v = new DataView(buf);
+      for (let i = 0; i < Math.min(name.length, 80); i++) v.setUint8(i, name.charCodeAt(i));
+      v.setUint32(80, total, true);
+      let o = 84;
+      for (let p = 0; p < parts.length; p++) {
+        const { pos, ind } = parts[p];
+        const tc = (ind.length / 3) | 0;
+        for (let t = 0; t < tc; t++) {
+          const i0 = ind[t * 3] * 3, i1 = ind[t * 3 + 1] * 3, i2 = ind[t * 3 + 2] * 3;
+          const ax = pos[i0], ay = pos[i0 + 1], az = pos[i0 + 2];
+          const bx = pos[i1], by = pos[i1 + 1], bz = pos[i1 + 2];
+          const cx = pos[i2], cy = pos[i2 + 1], cz = pos[i2 + 2];
+          const ux = bx - ax, uy = by - ay, uz = bz - az;
+          const vx = cx - ax, vy = cy - ay, vz = cz - az;
+          let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+          const l = Math.hypot(nx, ny, nz) || 1;
+          nx /= l; ny /= l; nz /= l;
+          v.setFloat32(o, nx, true); v.setFloat32(o + 4, ny, true); v.setFloat32(o + 8, nz, true);
+          v.setFloat32(o + 12, ax, true); v.setFloat32(o + 16, ay, true); v.setFloat32(o + 20, az, true);
+          v.setFloat32(o + 24, bx, true); v.setFloat32(o + 28, by, true); v.setFloat32(o + 32, bz, true);
+          v.setFloat32(o + 36, cx, true); v.setFloat32(o + 40, cy, true); v.setFloat32(o + 44, cz, true);
+          v.setUint16(o + 48, 0, true);
+          o += 50;
+        }
+      }
+      return buf;
+    }
+
+    function dl(buf, fn) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([buf], { type: "application/octet-stream" }));
+      a.download = fn;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2500);
+    }
+
+    btnConverterAgora.addEventListener("click", async () => {
+      if (!loadedPreview) return;
+      const user = getActiveUser();
+      const expectedSeal = await computeSeal(user);
+
+      if (user.seal !== expectedSeal) {
+        addNotification("alert", `BLOQUEIO POR FRAUDE: ${user.name} (${user.machineId}) tentou converter com saldo adulterado.`);
+        await saveState();
+        renderAll();
+        genLog.textContent = "Acesso bloqueado: adulteração de créditos detectada e reportada ao administrador.";
+        return;
+      }
+
+      if (user.blocked) {
+        genLog.textContent = `Acesso bloqueado para ${user.name} (${user.machineId}). Contate o administrador.`;
+        return;
+      }
+
+      if (user.credits <= 0) {
+        genLog.textContent = "Sem créditos disponíveis. Compre o pacote de 30 créditos (R$ 100,00) na aba Pix.";
+        return;
+      }
+
+      user.credits -= 1;
+      user.seal = await computeSeal(user);
+      addNotification("info", `CONSUMO: ${user.name} (${user.machineId}) converteu modelo com análogo (-1 crédito). Saldo: ${user.credits}.`);
+      await saveState();
+      renderAll();
+
+      const { baseName, coupled } = loadedPreview;
+      downloadButtons.innerHTML = "";
+      coupled.groups.forEach((grp, idx) => {
+        const fn = `${baseName}_${grp.slug}.stl`;
+        const stlBuf = makeSTL(grp.parts, fn.replace(".stl", ""));
+        setTimeout(() => dl(stlBuf, fn), idx * 120);
+
+        const btn = document.createElement("button");
+        btn.className = idx === 0 ? "btn btn-green" : "btn btn-amber";
+        btn.textContent = `Baixar novamente: ${grp.label} (.stl)`;
+        btn.onclick = () => dl(stlBuf, fn);
+        downloadButtons.appendChild(btn);
+      });
+
+      downloadsBox.classList.add("active");
+      genLog.textContent = `Convertido com sucesso! 1 crédito consumido (restam ${user.credits}).
+Arquivos .STL com análogo acoplado gerados.`;
+    });
+
+    initState();
+  </script>
+</body>
+</html>
